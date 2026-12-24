@@ -1,0 +1,57 @@
+import { $, canvas, state, toast } from "./state.js";
+
+import { reset, turn, move } from "./camera.js";
+import { edit, pick } from "./editor.js";
+import { send } from "./network.js";
+const keys = new Set();
+export function update(dt) {
+  if (locked()) move(keys, dt);
+}
+function locked() {
+  return document.pointerLockElement === canvas;
+}
+canvas.addEventListener("mousedown", (e) => {
+  if (!locked()) {
+    if (e.button === 0) {
+      try {
+        const p = canvas.requestPointerLock();
+        if (p?.catch) p.catch(() => toast("Не удалось захватить курсор"));
+      } catch {
+        toast("Не удалось захватить курсор");
+      }
+    }
+    return;
+  }
+  if (state.ready) edit(e.button, send);
+});
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("pointerlockchange", () => {
+  $("hint").style.display = locked() ? "none" : "block";
+  keys.clear();
+});
+document.addEventListener("mousemove", (e) => {
+  if (locked()) turn(e);
+});
+window.addEventListener("keydown", (e) => {
+  if (/^Digit[1-9]$/.test(e.code)) pick(Number(e.code.slice(-1)));
+  if (
+    locked() &&
+    [
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD",
+      "Space",
+      "ShiftLeft",
+      "ShiftRight",
+      "ArrowUp",
+      "ArrowDown",
+    ].includes(e.code)
+  ) {
+    e.preventDefault();
+    keys.add(e.code);
+  }
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+$("reset").onclick = reset;
