@@ -91,7 +91,7 @@ class Foundation(unittest.TestCase):
         self.assertFalse(released.is_set())
         self.assertEqual(self.peer.enqueue.call_args.args[0]["revision"], self.rev + 1)
         for _ in range(QUEUE_SIZE):
-            self.world.message(self.peer, dict(type="pose", p=[1, 2, 3]))
+            self.world.broadcast(dict(type="pose", p=[1, 2, 3]))
         self.assertTrue(released.wait(2))
         slow.writer.join(2)
         self.assertFalse(slow.writer.is_alive())

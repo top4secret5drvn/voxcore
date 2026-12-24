@@ -6,17 +6,24 @@ LIMITS = ((-256, 255),) * 3
 
 DEMO = ROOT / "world.json"
 LARGE = ROOT / "maps" / "space.json"
+LAB = ROOT / "maps" / "matter.json"
 DEFAULT_SAVE = ROOT / "saves" / "world.json"
 QUEUE_SIZE = 256
 
 
 def parse_args():
-    ap = argparse.ArgumentParser(description="VoxCore 0.0.3 Space")
+    ap = argparse.ArgumentParser(description="VoxCore 0.0.4 Matter")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--world", type=Path)
 
-    ap.add_argument("--large", action="store_true")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--lab", action="store_true")
+    ap.add_argument("--hz", type=int, choices=range(5, 121), metavar="TPS")
+    ap.add_argument("--network", type=int, choices=range(1, 61), metavar="RATE")
+    ap.add_argument("--gravity", nargs=3, type=float)
+    ap.add_argument("--players", action="store_true")
+    group.add_argument("--large", action="store_true")
     ap.add_argument(
         "--bounds",
         type=int,
@@ -24,7 +31,7 @@ def parse_args():
         metavar=("XMIN", "XMAX", "YMIN", "YMAX", "ZMIN", "ZMAX"),
     )
     args = ap.parse_args()
-    args.demo = LARGE if args.large else DEMO
+    args.demo = LAB if args.lab else LARGE if args.large else DEMO
     args.world = args.world or DEFAULT_SAVE.with_name(args.demo.name)
     b = args.bounds
     args.limits = tuple(zip(b[::2], b[1::2])) if b else LIMITS

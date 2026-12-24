@@ -1,3 +1,4 @@
+import { metrics, selfBody } from "./matter.js";
 import { chunks, chunkOf } from "./chunks.js";
 import { $, blocks, mats, key, state } from "./state.js";
 import { pos } from "./camera.js";
@@ -14,13 +15,18 @@ function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   update(dt);
-  if (now - lastPose > 100) {
+  if (!selfBody() && now - lastPose > 100) {
     send({ type: "pose", p: pos.map((v) => Math.round(v * 100) / 100) });
     lastPose = now;
   }
   const target = targetBlock();
   render(target);
   if (now - lastHUD > 120) {
+    document.querySelector(".kicker").textContent =
+      (selfBody() ? "ПЕРСОНАЖ" : "ПОЛЁТ") +
+      (state.paused
+        ? " · ПАУЗА"
+        : " · " + (state.editors ? "H — КОМАНДЫ" : "ГОСТЬ"));
     $("stats").textContent =
       `Блоков: ${blocks.size}\nРевизия: ${state.revision}\nПодключено: ${state.count}\nXYZ: ${pos.map((v) => v.toFixed(1)).join(" / ")}`;
     $("target").textContent = target
@@ -54,5 +60,6 @@ function measure(now) {
       "Пересборка     " + stats.rebuild.toFixed(2) + " мс",
       "Ревизия        " + state.revision,
       "Клиентов       " + state.count,
+      ...metrics(),
     ].join("\n");
 }

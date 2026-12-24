@@ -1,3 +1,4 @@
+import { entities, debug, selfBody } from "./matter.js";
 import { $, canvas, blocks, peers, mats, key, state } from "./state.js";
 import { projection, view } from "./camera.js";
 import { createAtlas } from "./atlas.js";
@@ -108,12 +109,13 @@ const tris = [0, 1, 2, 0, 2, 3],
   remoteMesh = gl.createBuffer(),
   lines = gl.createBuffer();
 function face(out, x, y, z, f, c, size = 1, tile = 0) {
+  const scale = Array.isArray(size) ? size : [size, size, size];
   for (const i of tris) {
     const v = f.v[i];
     out.push(
-      x + v[0] * size,
-      y + v[1] * size,
-      z + v[2] * size,
+      x + v[0] * scale[0],
+      y + v[1] * scale[1],
+      z + v[2] * scale[2],
       c[0] * f.s,
       c[1] * f.s,
       c[2] * f.s,
@@ -253,14 +255,79 @@ export function render(target) {
     stats.visible++;
     stats.triangles += count / 3;
   }
+  // Hide the inside of a remote marker when editors share a spawn point.
+  gl.enable(gl.CULL_FACE);
   draw(remoteMesh, playerCount);
+  gl.disable(gl.CULL_FACE);
+  drawBodies(proj, camera);
   if (target) outline(target.hit);
 }
 window.addEventListener("pagehide", (e) => {
   if (e.persisted) return;
   for (const { buf } of meshes.values()) gl.deleteBuffer(buf);
   gl.deleteBuffer(remoteMesh);
+  gl.deleteBuffer(bodyBuffer);
   gl.deleteBuffer(lines);
   gl.deleteTexture(atlas);
   gl.deleteProgram(program);
 });
+const bodyBuffer = gl.createBuffer();
+function transform(m, v) {
+  return [0, 1, 2, 3].map((i) =>
+    v.reduce((s, x, j) => s + x * m[4 * j + i], 0),
+  );
+}
+function drawBodies(proj, camera) {
+  const arr = [],
+    wire = [],
+    labels = $("labels");
+  if (labels?.childElementCount) labels.replaceChildren();
+  for (const e of entities.values()) {
+    if (!e.center || !e.Collider || e === selfBody()) continue;
+    const s = e.Collider.size,
+      p = e.center.map((x, i) => x - s[i] / 2),
+      mat = mats[e.Material];
+    if (e.Renderable && mat)
+      for (const f of faces) face(arr, ...p, f, mat.color, s, mat.texture);
+    if (!debug.boxes) continue;
+    for (const edge of edges)
+      for (const j of edge)
+        wire.push(
+          ...p.map((x, i) => x + s[i] * corners[j][i]),
+          0,
+          1,
+          0.7,
+          0,
+          0,
+        );
+    if (e.Velocity)
+      for (const t of [0, 0.4])
+        wire.push(
+          ...e.center.map((x, i) => x + e.Velocity[i] * t),
+          1,
+          0.4,
+          0.1,
+          0,
+          0,
+        );
+    const [x, y, z, w] = transform(proj, transform(camera, [...e.center, 1]));
+    if (w > 0 && Math.abs(z) < w) {
+      const label = document.createElement("span");
+      label.style.left = (1 + x / w) * 50 + "%";
+      label.style.top = (1 - y / w) * 50 + "%";
+      label.textContent =
+        e.id.slice(0, 5) + " " + e.center.map((x) => x.toFixed(1)).join(" ");
+      labels.append(label);
+    }
+  }
+  if (arr.length) {
+    const count = upload(bodyBuffer, arr);
+    draw(bodyBuffer, count);
+    stats.triangles += count / 3;
+  }
+  if (wire.length) {
+    gl.disable(gl.DEPTH_TEST);
+    draw(lines, upload(lines, wire), gl.LINES);
+    gl.enable(gl.DEPTH_TEST);
+  }
+}

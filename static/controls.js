@@ -1,3 +1,4 @@
+import { tool, selfBody, updateBodies } from "./matter.js";
 import { $, canvas, state, toast } from "./state.js";
 
 import { reset, turn, move } from "./camera.js";
@@ -5,7 +6,7 @@ import { edit, pick } from "./editor.js";
 import { send } from "./network.js";
 const keys = new Set();
 export function update(dt) {
-  if (locked()) move(keys, dt);
+  if (!updateBodies(keys, send) && locked()) move(keys, dt);
 }
 function locked() {
   return document.pointerLockElement === canvas;
@@ -22,7 +23,7 @@ canvas.addEventListener("mousedown", (e) => {
     }
     return;
   }
-  if (state.ready) edit(e.button, send);
+  if (state.ready && !selfBody()) edit(e.button, send);
 });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
@@ -33,6 +34,7 @@ document.addEventListener("mousemove", (e) => {
   if (locked()) turn(e);
 });
 window.addEventListener("keydown", (e) => {
+  if (!e.repeat && state.ready) tool(e.code, send);
   if (/^Digit[1-9]$/.test(e.code)) pick(Number(e.code.slice(-1)));
   if (
     locked() &&

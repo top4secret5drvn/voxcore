@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .config import DEMO, LARGE, LIMITS, valid_cell
+from .config import DEMO, LAB, LARGE, LIMITS, valid_cell
 from .materials import MATERIALS
 from .space import Space
 
@@ -12,12 +12,14 @@ def rows(blocks):
 
 
 def load(path, limits=LIMITS, demo=DEMO):
-    if path.resolve() in (DEMO.resolve(), LARGE.resolve()):
+    if path.resolve() in (DEMO.resolve(), LARGE.resolve(), LAB.resolve()):
         raise ValueError("Выберите файл сохранения, отличный от демонстрационной карты")
     source = path if path.exists() else demo
     data = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("blocks"), list):
         raise ValueError("Invalid world file")
+    if data.get("format", 1) not in (1, 2):
+        raise ValueError("Неизвестная версия сохранения")
     blocks = Space()
     for row in data["blocks"]:
         if isinstance(row, list) and len(row) == 4:
@@ -26,10 +28,10 @@ def load(path, limits=LIMITS, demo=DEMO):
             v = row[3]
             if type(v) is int and v and v in MATERIALS:
                 blocks[tuple(row[:3])] = v
-    return blocks, int(data.get("revision", 0))
+    return blocks, int(data.get("revision", 0)), data
 
 
-def save(path, blocks, revision):
+def save(path, blocks, revision, extra=None):
     path.parent.mkdir(parents=True, exist_ok=True)
 
     stream = NamedTemporaryFile(
@@ -39,7 +41,7 @@ def save(path, blocks, revision):
     try:
         with stream:
             json.dump(
-                dict(revision=revision, blocks=rows(blocks)),
+                dict(revision=revision, blocks=rows(blocks), **(extra or {})),
                 stream,
                 separators=(",", ":"),
             )

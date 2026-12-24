@@ -1,3 +1,4 @@
+import { sync } from "./matter.js";
 import { setBlock, resetBlocks } from "./chunks.js";
 import { $, peers, state, toast } from "./state.js";
 import { pos } from "./camera.js";
@@ -17,10 +18,15 @@ export function connect() {
   );
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    sync(m);
     if (m.type === "snapshot") {
       setMaterials(m.materials);
       state.limits = m.limits;
-      $("mapName").textContent = m.large ? "Квартал" : "Станция «Ноль»";
+      $("mapName").textContent = m.lab
+        ? "Matter Lab"
+        : m.large
+          ? "Квартал"
+          : "Станция «Ноль»";
       resetBlocks(m.blocks);
       peers.clear();
       for (const [id, p] of Object.entries(m.peers)) peers.set(id, p);
