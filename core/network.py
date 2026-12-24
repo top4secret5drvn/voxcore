@@ -88,7 +88,16 @@ class Handler(BaseHTTPRequestHandler):
             "/engine.js": ("engine.js", "text/javascript; charset=utf-8"),
             "/style.css": ("style.css", "text/css; charset=utf-8"),
         }
-        for module in ("camera", "controls", "editor", "renderer", "network", "state"):
+        for module in (
+            "camera",
+            "controls",
+            "editor",
+            "renderer",
+            "network",
+            "state",
+            "atlas",
+            "chunks",
+        ):
             files[f"/{module}.js"] = (f"{module}.js", "text/javascript; charset=utf-8")
         if path not in files:
             return self.send_error(404)

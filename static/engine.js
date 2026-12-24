@@ -1,6 +1,7 @@
+import { chunks, chunkOf } from "./chunks.js";
 import { $, blocks, mats, key, state } from "./state.js";
 import { pos } from "./camera.js";
-import { render } from "./renderer.js";
+import { render, stats } from "./renderer.js";
 import { targetBlock } from "./editor.js";
 import { send, connect } from "./network.js";
 import { update } from "./controls.js";
@@ -9,6 +10,7 @@ let last = performance.now(),
   lastPose = 0,
   lastHUD = 0;
 function tick(now) {
+  measure(now);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   update(dt);
@@ -29,3 +31,28 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
+
+let sample = performance.now(),
+  frames = 0;
+function measure(now) {
+  frames++;
+  const elapsed = now - sample;
+  if (elapsed < 400) return;
+  const ms = elapsed / frames;
+  frames = 0;
+  sample = now;
+  if (!$("debug").hidden)
+    $("debug").textContent = [
+      "FPS            " + (1000 / ms).toFixed(1),
+      "Кадр           " + ms.toFixed(2) + " мс",
+      "Камера         " + pos.map((n) => n.toFixed(1)).join(" "),
+      "Чанк           " + chunkOf(pos).join(" "),
+      "Загружено      " + chunks.size,
+      "Видимых чанков " + stats.visible,
+      "Блоков         " + blocks.size,
+      "Треугольников  " + stats.triangles,
+      "Пересборка     " + stats.rebuild.toFixed(2) + " мс",
+      "Ревизия        " + state.revision,
+      "Клиентов       " + state.count,
+    ].join("\n");
+}

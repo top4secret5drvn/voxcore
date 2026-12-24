@@ -24,7 +24,7 @@ class Foundation(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "saves" / "world.json"
-        self.world = World(self.path)
+        self.world = World(self.path, ((-24, 24), (0, 24), (-24, 24)))
         self.rev = self.world.revision
         self.peer = Mock(id="a", position=None)
         self.world.join(self.peer)

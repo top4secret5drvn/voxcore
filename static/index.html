@@ -3,32 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>VoxCore / 0.0.2</title>
+    <title>VoxCore / 0.0.3</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <canvas id="world" tabindex="0"></canvas>
     <div id="cross">+</div>
     <header>
-      <div class="brand">
-        VOX<span>CORE</span> <small>0.0.2 / Foundation</small>
-      </div>
+      <div class="brand">VOX<span>CORE</span> <small>0.0.3 / Space</small></div>
       <div id="status" class="off">● Подключение…</div>
     </header>
     <aside>
       <div class="kicker">WORLD / 001</div>
-      <h1>Станция<br />«Ноль»</h1>
+      <h1 id="mapName">Станция «Ноль»</h1>
       <div id="stats">Загрузка мира…</div>
       <hr />
       <div class="kicker">РЕДАКТОР МИРА</div>
       <p>
         Клик по сцене — захват мыши<br />WASD — полёт по горизонтали<br />Пробел
         / Shift — вверх / вниз<br />ЛКМ — удалить · ПКМ — поставить<br />1–5 —
-        материал · Esc — курсор
+        материал · Esc — курсор<br />F3 — диагностика
       </p>
       <div id="target">Цель: —</div>
       <button id="reset">Вернуться к старту</button>
     </aside>
+    <pre id="debug" hidden></pre>
     <div id="hint">Кликни по миру, чтобы начать редактирование</div>
     <div id="toast" role="status"></div>
     <footer id="palette"></footer>

@@ -1,4 +1,5 @@
-import { $, blocks, peers, key, state, toast } from "./state.js";
+import { setBlock, resetBlocks } from "./chunks.js";
+import { $, peers, state, toast } from "./state.js";
 import { pos } from "./camera.js";
 
 import { setMaterials } from "./editor.js";
@@ -18,13 +19,14 @@ export function connect() {
     const m = JSON.parse(e.data);
     if (m.type === "snapshot") {
       setMaterials(m.materials);
-      blocks.clear();
-      for (const [x, y, z, v] of m.blocks) blocks.set(key(x, y, z), v);
+      state.limits = m.limits;
+      $("mapName").textContent = m.large ? "Квартал" : "Станция «Ноль»";
+      resetBlocks(m.blocks);
       peers.clear();
       for (const [id, p] of Object.entries(m.peers)) peers.set(id, p);
       state.revision = m.revision;
       state.count = m.count;
-      state.dirty = state.peerDirty = true;
+      state.peerDirty = true;
       state.ready = true;
       $("status").textContent = "● Сервер подключён";
       $("status").classList.remove("off");
@@ -34,10 +36,8 @@ export function connect() {
         socket.close();
         return;
       }
-      if (m.material) blocks.set(key(...m.p), m.material);
-      else blocks.delete(key(...m.p));
+      setBlock(m.p, m.material);
       state.revision = m.revision;
-      state.dirty = true;
     } else if (m.type === "pose") {
       peers.set(m.id, m.p);
       state.peerDirty = true;

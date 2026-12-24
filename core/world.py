@@ -1,17 +1,19 @@
 import threading
 
 from . import storage
-from .config import valid_cell
+from .config import DEMO, LIMITS, valid_cell
 from .materials import MATERIALS, palette
 
 
 class World:
-    def __init__(self, path):
+    def __init__(self, path, limits=LIMITS, demo=DEMO):
+        self.limits = limits
+        self.large = demo != DEMO
         self.path = path
         self.lock = threading.RLock()
         self.peers = {}
 
-        self.blocks, self.revision = storage.load(path)
+        self.blocks, self.revision = storage.load(path, limits, demo)
 
     def broadcast(self, message, exclude=None):
         # Only enqueue under lock. Each connection has a single FIFO writer.
@@ -24,6 +26,8 @@ class World:
             peer.enqueue(
                 {
                     "type": "snapshot",
+                    "limits": self.limits,
+                    "large": self.large,
                     "id": peer.id,
                     "revision": self.revision,
                     "blocks": storage.rows(self.blocks),
@@ -52,7 +56,11 @@ class World:
         with self.lock:
             if msg.get("type") == "edit":
                 p, v = msg.get("p"), msg.get("material")
-                if not valid_cell(p) or type(v) is not int or v not in MATERIALS:
+                if (
+                    not valid_cell(p, self.limits)
+                    or type(v) is not int
+                    or v not in MATERIALS
+                ):
                     peer.enqueue({"type": "error", "message": "Недопустимый блок"})
                     return
                 p = tuple(p)
@@ -89,7 +97,10 @@ class World:
                 if (
                     isinstance(p, list)
                     and len(p) == 3
-                    and all(type(v) in (int, float) and -100 <= v <= 100 for v in p)
+                    and all(
+                        type(v) in (int, float) and a - 32 <= v <= b + 32
+                        for v, (a, b) in zip(p, self.limits)
+                    )
                 ):
                     peer.position = p
                     self.broadcast(

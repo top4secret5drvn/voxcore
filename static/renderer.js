@@ -1,14 +1,17 @@
 import { $, canvas, blocks, peers, mats, key, state } from "./state.js";
 import { projection, view } from "./camera.js";
-let meshCount = 0,
-  playerCount = 0;
+import { createAtlas } from "./atlas.js";
+import { SIZE, chunks, dirty, frustum } from "./chunks.js";
+const meshes = new Map();
+export const stats = { visible: 0, triangles: 0, rebuild: 0 };
+let playerCount = 0;
 const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
 if (!gl) {
   $("status").textContent = "WebGL недоступен";
   throw Error("WebGL unavailable");
 }
-const vert = `attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uProjection,uView;varying vec3 vColor;void main(){vColor=aColor;gl_Position=uProjection*uView*vec4(aPosition,1.0);}`;
-const frag = `precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.0);}`;
+const vert = `attribute vec2 aUV; varying vec2 uv; attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uProjection,uView;varying vec3 vColor;void main(){uv=aUV;vColor=aColor;gl_Position=uProjection*uView*vec4(aPosition,1.0);}`;
+const frag = `precision mediump float;varying vec3 vColor;uniform sampler2D atlas; varying vec2 uv; void main(){vec4 tile=texture2D(atlas,uv);if(tile.a<0.5)discard;gl_FragColor=vec4(vColor*tile.rgb,1.0);}`;
 function shader(type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
@@ -24,6 +27,13 @@ gl.linkProgram(program);
 if (!gl.getProgramParameter(program, gl.LINK_STATUS))
   throw Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);
+for (const shader of gl.getAttachedShaders(program)) {
+  gl.detachShader(program, shader);
+  gl.deleteShader(shader);
+}
+const atlas = createAtlas(gl);
+const aUV = gl.getAttribLocation(program, "aUV");
+gl.enableVertexAttribArray(aUV);
 const aPos = gl.getAttribLocation(program, "aPosition"),
   aColor = gl.getAttribLocation(program, "aColor"),
   uProj = gl.getUniformLocation(program, "uProjection"),
@@ -95,10 +105,9 @@ const faces = [
   },
 ];
 const tris = [0, 1, 2, 0, 2, 3],
-  mesh = gl.createBuffer(),
   remoteMesh = gl.createBuffer(),
   lines = gl.createBuffer();
-function face(out, x, y, z, f, c, size = 1) {
+function face(out, x, y, z, f, c, size = 1, tile = 0) {
   for (const i of tris) {
     const v = f.v[i];
     out.push(
@@ -108,26 +117,40 @@ function face(out, x, y, z, f, c, size = 1) {
       c[0] * f.s,
       c[1] * f.s,
       c[2] * f.s,
+      (tile * 16 + (i >= 2 ? 15.5 : 0.5)) / 128,
+      (i === 1 || i === 2 ? 15.5 : 0.5) / 16,
     );
   }
 }
 function upload(buf, arr) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
-  return arr.length / 6;
+  return arr.length / 8;
 }
-function rebuild() {
+const sides = ["+x", "-x", "+y", "-y", "+z", "-z"];
+function rebuild(id) {
+  const old = meshes.get(id);
+  const cells = chunks.get(id);
   const arr = [];
-  for (const [k, m] of blocks) {
-    const [x, y, z] = k.split(",").map(Number);
-    const c = mats[m].color;
-    for (const f of faces) {
-      if (blocks.has(key(x + f.d[0], y + f.d[1], z + f.d[2]))) continue;
-      face(arr, x, y, z, f, c);
+  if (cells)
+    for (const [k, [x, y, z]] of cells) {
+      const m = blocks.get(k),
+        mat = mats[m];
+      for (let i = 0; i < 6; i++) {
+        const f = faces[i];
+        const other = blocks.get(key(x + f.d[0], y + f.d[1], z + f.d[2]));
+        if (other && (other === m || mats[other].transparency === 0)) continue;
+        face(arr, x, y, z, f, mat.color, 1, mat.faces[sides[i]] ?? mat.texture);
+      }
     }
+  if (!arr.length) {
+    if (old) gl.deleteBuffer(old.buf);
+    meshes.delete(id);
+    return;
   }
-  meshCount = upload(mesh, arr);
-  state.dirty = false;
+  const buf = old?.buf ?? gl.createBuffer();
+  const center = id.split(",").map((n) => (Number(n) + 0.5) * SIZE);
+  meshes.set(id, { buf, center, count: upload(buf, arr) });
 }
 function rebuildPeers() {
   const arr = [];
@@ -149,8 +172,9 @@ function rebuildPeers() {
 function draw(buf, n, mode = gl.TRIANGLES) {
   if (!n) return;
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
-  gl.vertexAttribPointer(aColor, 3, gl.FLOAT, false, 24, 12);
+  gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 32, 0);
+  gl.vertexAttribPointer(aColor, 3, gl.FLOAT, false, 32, 12);
+  gl.vertexAttribPointer(aUV, 2, gl.FLOAT, false, 32, 24);
   gl.drawArrays(mode, 0, n);
 }
 const corners = [
@@ -182,7 +206,14 @@ function outline(p) {
   for (const e of edges)
     for (const i of e) {
       const v = corners[i];
-      arr.push(...v.map((n, j) => p[j] + (n ? 1.005 : -0.005)), 0.72, 1, 0.91);
+      arr.push(
+        ...v.map((n, j) => p[j] + (n ? 1.005 : -0.005)),
+        0.72,
+        1,
+        0.91,
+        0,
+        0,
+      );
     }
   draw(lines, upload(lines, arr), gl.LINES);
 }
@@ -201,11 +232,35 @@ export function render(target) {
   }
   gl.viewport(0, 0, w, h);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.uniformMatrix4fv(uProj, false, projection(w / h));
-  gl.uniformMatrix4fv(uView, false, view());
-  if (state.dirty) rebuild();
+
+  const proj = projection(w / h),
+    camera = view();
+  gl.uniformMatrix4fv(uProj, false, proj);
+  gl.uniformMatrix4fv(uView, false, camera);
+  if (dirty.size) {
+    const start = performance.now();
+    for (const id of dirty) rebuild(id);
+    dirty.clear();
+    stats.rebuild = performance.now() - start;
+  }
   if (state.peerDirty) rebuildPeers();
-  draw(mesh, meshCount);
+  const visible = frustum(proj, camera);
+  stats.visible = 0;
+  stats.triangles = playerCount / 3;
+  for (const { buf, center, count } of meshes.values()) {
+    if (!visible(center)) continue;
+    draw(buf, count);
+    stats.visible++;
+    stats.triangles += count / 3;
+  }
   draw(remoteMesh, playerCount);
   if (target) outline(target.hit);
 }
+window.addEventListener("pagehide", (e) => {
+  if (e.persisted) return;
+  for (const { buf } of meshes.values()) gl.deleteBuffer(buf);
+  gl.deleteBuffer(remoteMesh);
+  gl.deleteBuffer(lines);
+  gl.deleteTexture(atlas);
+  gl.deleteProgram(program);
+});

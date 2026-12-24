@@ -1,3 +1,4 @@
+import { state } from "./state.js";
 export let pos = [0.5, 5.0, 8.2],
   yaw = 0,
   pitch = -0.42;
@@ -85,6 +86,9 @@ export function move(keys, dt) {
     mag = Math.hypot(...d);
   if (mag)
     pos = pos.map((v, i) =>
-      Math.max(i === 1 ? 0.1 : -48, Math.min(48, v + (d[i] / mag) * 6 * dt)),
+      Math.max(
+        state.limits[i][0] - 16,
+        Math.min(state.limits[i][1] + 16, v + (d[i] / mag) * 6 * dt),
+      ),
     );
 }

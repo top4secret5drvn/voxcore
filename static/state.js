@@ -7,7 +7,7 @@ export const blocks = new Map(),
 export const state = {
   revision: 0,
   count: 0,
-  dirty: true,
+  limits: Array(3).fill([-256, 255]),
   peerDirty: true,
   ready: false,
 };

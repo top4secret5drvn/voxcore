@@ -55,3 +55,9 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
 $("reset").onclick = reset;
+window.addEventListener("keydown", (e) => {
+  if (e.code === "F3") {
+    e.preventDefault();
+    if (!e.repeat) $("debug").hidden = !$("debug").hidden;
+  }
+});

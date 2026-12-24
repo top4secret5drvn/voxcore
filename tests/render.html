@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8" /><title>VoxCore WebGL</title>
+<canvas id="world"></canvas>
+<pre id="status">Проверка…</pre>
+<script type="module">
+  import { mats, canvas } from "../static/state.js";
+  import { resetBlocks, dirty, setBlock, chunks } from "../static/chunks.js";
+  import { render, stats } from "../static/renderer.js";
+  const status = document.querySelector("#status");
+  function check(condition, label) {
+    if (!condition) {
+      status.textContent = "Ошибка: " + label;
+      throw Error(label);
+    }
+  }
+  mats[1] = { color: [1, 1, 1], faces: {}, texture: 1, transparency: 0 };
+  resetBlocks([
+    [-1, 0, 0, 1],
+    [0, 0, 0, 1],
+    [1, 1, 80, 1],
+  ]);
+  render(null);
+  check(
+    stats.visible === 2 && stats.triangles === 20,
+    "Скрытые грани и отсечение",
+  );
+  setBlock([-1, 0, 0], 0);
+  check(dirty.size === 2 && dirty.has("0,0,0"), "Общая грань");
+  render(null);
+  check(stats.visible === 1 && stats.triangles === 12, "Открытая грань");
+  setBlock([2, 2, 2], 1);
+  check(dirty.size === 1, "Внутренняя правка");
+  resetBlocks([]);
+  render(null);
+  check(!chunks.size && !stats.triangles, "Пустой снимок");
+  check(canvas.getContext("webgl").getError() === 0, "WebGL");
+  status.textContent = "OK";
+</script>
