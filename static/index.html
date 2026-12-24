@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>VoxCore / 0.0.4</title>
+    <title>VoxCore / 0.0.5</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <canvas id="world" tabindex="0"></canvas>
     <div id="cross">+</div>
     <header>
-      <div class="brand">VOX<span>CORE</span> <small>0.0.4 / Matter</small></div>
+      <div class="brand">VOX<span>CORE</span> <small>0.0.5 / Atmos</small></div>
       <div id="status" class="off">● Подключение…</div>
     </header>
     <aside>
@@ -22,13 +22,92 @@
       <p>
         Клик по сцене — захват мыши<br />WASD — полёт по горизонтали<br />Пробел
         / Shift — вверх / вниз<br />ЛКМ — удалить · ПКМ — поставить<br />1–5 —
-        материал · Esc — курсор<br />F3 — диагностика · F4 — тела<br/>V — режим · H — команды
+        материал · Esc — курсор<br />F3 — диагностика · F4 — тела<br />V — режим
+        · H — команды<br />F6 — панель Atmos Lab
       </p>
       <div id="target">Цель: —</div>
       <button id="reset">Вернуться к старту</button>
     </aside>
     <pre id="debug" hidden></pre>
-    <pre id="inspect" hidden></pre><div id="labels"></div>
+    <pre id="inspect" hidden></pre>
+    <div id="labels"></div>
+    <section id="airPanel" hidden>
+      <div class="airTitle">
+        ATMOS <span> / LAB</span><button data-op="off">×</button>
+      </div>
+      <div class="row">
+        <input id="ap" value="0 2 5" aria-label="Координаты XYZ" /><button
+          data-op="watch"
+        >
+          Выбрать XYZ</button
+        ><button data-op="aim">Прицел</button>
+      </div>
+      <div id="readout">Ожидание данных…</div>
+      <div id="composition"></div>
+      <div class="row">
+        <select id="layer">
+          <option>Скрыть слой</option>
+          <option>Давление</option>
+          <option>Температура</option>
+          <option>Плотность</option>
+          <option>Доля газа</option>
+          <option>Проницаемость</option>
+          <option>Поток</option>
+          <option>Активность</option></select
+        ><select id="gas"></select>
+      </div>
+      <div id="scale"></div>
+      <fieldset id="tools">
+        <legend>Изменить ячейку</legend>
+        <div class="row">
+          <input
+            id="amount"
+            type="number"
+            value="5"
+            aria-label="Моли или джоули"
+          /><button data-op="add">+ моль</button
+          ><button data-op="take">− моль</button
+          ><button data-op="heat">± Дж</button>
+        </div>
+        <div class="row">
+          <button data-op="vacuum">Вакуум</button
+          ><button id="toggleAir" data-op="toggle">Старт / стоп</button
+          ><button data-op="step">Шаг</button>
+        </div>
+        <details>
+          <summary>Смесь и заполнение области</summary>
+          <label>Доли <input id="recipe" value="O2:21 N2:79" /></label>
+          <label>До XYZ <input id="aq" placeholder="только выбранная" /></label>
+          <div class="row">
+            <input id="pressure" type="number" value="101.325" />кПа<input
+              id="temp"
+              type="number"
+              value="293.15"
+            />К<button data-op="fill">Задать</button>
+          </div>
+        </details>
+        <details>
+          <summary>Устройства и датчики</summary>
+          <select id="device">
+            <option value="source">Источник ∞</option>
+            <option value="sink">Поглотитель ∞</option>
+            <option value="heater">Нагреватель</option>
+            <option value="cooler">Охладитель</option>
+            <option value="pump">Насос → До XYZ</option>
+            <option value="clear">Убрать из ячейки</option>
+          </select>
+          <div class="row">
+            <input id="rate" value="1" type="number" />моль/с или Вт<button
+              data-op="device"
+            >
+              Применить
+            </button>
+          </div>
+        </details>
+      </fieldset>
+      <div id="devices"></div>
+      <small id="airEvent"></small>
+    </section>
     <div id="hint">Кликни по миру, чтобы начать редактирование</div>
     <div id="toast" role="status"></div>
     <footer id="palette"></footer>

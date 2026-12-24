@@ -1,3 +1,4 @@
+import { airMetrics } from "./atmos.js";
 import { metrics, selfBody } from "./matter.js";
 import { chunks, chunkOf } from "./chunks.js";
 import { $, blocks, mats, key, state } from "./state.js";
@@ -61,5 +62,6 @@ function measure(now) {
       "Ревизия        " + state.revision,
       "Клиентов       " + state.count,
       ...metrics(),
+      ...airMetrics(),
     ].join("\n");
 }

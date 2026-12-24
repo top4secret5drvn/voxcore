@@ -3,6 +3,7 @@ from math import hypot
 from threading import Event, Thread
 from time import monotonic
 
+from .airnet import publish as publish_air
 from .physics import physics, wake
 
 
@@ -32,7 +33,7 @@ class Simulation:
         self.w = w
         self.dt = 1 / hz
         self.interval = 1 / network
-        self.systems = [control, physics]
+        self.systems = [control, lambda world, dt: world.air.advance(dt), physics]
         self.done = Event()
         self.thread = Thread(target=self.run)
         self.debt = 0
@@ -70,8 +71,11 @@ class Simulation:
         self.sent.update(changed)
         msg = dict(type="motion", tick=w.tick, changed=changed, removed=removed)
         if now - self.last_stats >= 0.5:
+            w.stats["air"] = w.air.summary(now)
             msg.update(stats=dict(w.stats), gravity=w.gravity, paused=w.paused)
             self.last_stats = now
+        for peer in w.peers.values():
+            publish_air(w, peer, now)
         if changed or removed or "stats" in msg:
             w.broadcast(msg)
 

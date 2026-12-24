@@ -14,7 +14,7 @@ def vector(v, n=3, limit=100):
     )
 
 
-def damage(w, target, amount, debris=True):
+def damage(w, target, amount, debris=True, persist=True):
     if type(amount) not in (int, float) or not 0 < amount <= 1e6:
         return False
     if isinstance(target, str):
@@ -37,7 +37,7 @@ def damage(w, target, amount, debris=True):
         if left:
             w.damage[c] = left
         else:
-            if not w.edit(c, 0):
+            if not w.edit(c, 0, persist):
                 return False
             if debris and sum("expires" in e for e in w.entities.values()) < 32:
                 shard = box([x + 0.5 for x in c], m, (0.4,) * 3, permanent=False)

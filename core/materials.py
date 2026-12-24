@@ -45,3 +45,13 @@ MATERIALS = {
 
 def palette():
     return [dict(id=i, **m) for i, m in MATERIALS.items() if m]
+
+
+# Effective pore fraction and allowable differential pressure (Pa).
+for mid, mat in MATERIALS.items():
+    if mat:
+        mat.update(
+            airtight=not mat["gas_permeability"],
+            free_volume=0.08 if mat["gas_permeability"] else 0,
+            pressure_limit={1: 300000, 2: 900000, 3: 180000, 4: 400000, 5: 250000}[mid],
+        )

@@ -98,6 +98,7 @@ class Handler(BaseHTTPRequestHandler):
             "atlas",
             "chunks",
             "matter",
+            "atmos",
         ):
             files[f"/{module}.js"] = (f"{module}.js", "text/javascript; charset=utf-8")
         if path not in files:

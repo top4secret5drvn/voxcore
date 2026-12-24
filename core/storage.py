@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .config import DEMO, LAB, LARGE, LIMITS, valid_cell
+from .config import ATMOS, DEMO, LAB, LARGE, LIMITS, valid_cell
 from .materials import MATERIALS
 from .space import Space
 
@@ -12,13 +12,18 @@ def rows(blocks):
 
 
 def load(path, limits=LIMITS, demo=DEMO):
-    if path.resolve() in (DEMO.resolve(), LARGE.resolve(), LAB.resolve()):
+    if path.resolve() in (
+        DEMO.resolve(),
+        LARGE.resolve(),
+        LAB.resolve(),
+        ATMOS.resolve(),
+    ):
         raise ValueError("Выберите файл сохранения, отличный от демонстрационной карты")
     source = path if path.exists() else demo
     data = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("blocks"), list):
         raise ValueError("Invalid world file")
-    if data.get("format", 1) not in (1, 2):
+    if data.get("format", 1) not in (1, 2, 3):
         raise ValueError("Неизвестная версия сохранения")
     blocks = Space()
     for row in data["blocks"]:

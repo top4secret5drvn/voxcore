@@ -34,6 +34,7 @@ document.addEventListener("mousemove", (e) => {
   if (locked()) turn(e);
 });
 window.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("#airPanel")) return;
   if (!e.repeat && state.ready) tool(e.code, send);
   if (/^Digit[1-9]$/.test(e.code)) pick(Number(e.code.slice(-1)));
   if (

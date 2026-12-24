@@ -4,7 +4,10 @@ from time import monotonic
 
 from . import storage
 from .actions import command
-from .config import DEMO, LAB, LARGE, LIMITS
+from .airnet import request
+from .atmos import Atmos
+from .config import ATMOS, DEMO, LAB, LARGE, LIMITS
+from .gases import GASES
 from .materials import palette
 from .physics import wake
 from .simulation import Simulation
@@ -26,6 +29,8 @@ class World:
         self.damage = {tuple(row[:3]): row[3] for row in data.get("damage", [])}
         self.gravity = data.get("gravity", [0, -9.81, 0])
         self.tick = data.get("tick", 0)
+        self.atmos_lab = demo == ATMOS
+        self.air = Atmos(self, data.get("air"))
         self.inputs = {}
         self.stats = {}
         self.paused = False
@@ -47,13 +52,16 @@ class World:
         self.dirty = True
 
     def remove(self, uid):
+        heat = self.entities.get(uid, {}).get("heat", 0)
+        if heat:
+            self.air.account(-heat, u=abs(heat))
         self.entities.pop(uid, None)
         self.inputs.pop(uid, None)
         self.wake_all()
 
     def extra(self, snapshot=False):
         return dict(
-            format=2,
+            format=3,
             gravity=self.gravity,
             tick=self.tick,
             hz=round(1 / self.sim.dt),
@@ -67,7 +75,12 @@ class World:
         )
 
     def save(self):
-        storage.save(self.path, self.blocks, self.revision, self.extra())
+        storage.save(
+            self.path,
+            self.blocks,
+            self.revision,
+            dict(self.extra(), air=self.air.dump()),
+        )
         self.dirty = False
 
     def broadcast(self, message, exclude=None):
@@ -78,6 +91,9 @@ class World:
 
     def join(self, peer):
         with self.lock:
+            peer.observe = None
+            peer.air_send = peer.air_edit = peer.air_watch = 0
+            peer.last_info = None
             peer.tokens = 60
             peer.stamp = monotonic()
             if self.peers:
@@ -89,6 +105,9 @@ class World:
                     **deepcopy(self.extra(True)),
                     "paused": self.paused,
                     "lab": self.lab,
+                    "atmos": self.atmos_lab,
+                    "gases": GASES,
+                    "airBounds": self.air.config["bounds"],
                     "editors": self.editors,
                     "type": "snapshot",
                     "limits": self.limits,
@@ -128,6 +147,12 @@ class World:
                 if peer.tokens < 1:
                     return
                 peer.tokens -= 1
+            if msg.get("type") == "air":
+                if not request(self, peer, msg):
+                    peer.enqueue(
+                        dict(type="error", message="Atmos: проверьте параметры и права")
+                    )
+                return
             if msg.get("type") == "pose":
                 if peer.id in self.entities:
                     return
@@ -150,21 +175,38 @@ class World:
             elif not command(self, peer, msg):
                 peer.enqueue(dict(type="error", message="Команда отклонена"))
 
-    def edit(self, p, v):
+    def edit(self, p, v, persist=True):
         old = self.blocks.get(p, 0)
         if old == v:
             return True
+        if v and p in self.air.cells:
+            from .materials import MATERIALS
+
+            if not MATERIALS[v]["free_volume"]:
+                return False
+        if not v and p in self.air.cells and not self.air.volumes.get(p, 1):
+            return False
+        heat = self.air.solids.pop(p, 0)
+        if heat:
+            self.air.account(-heat, u=abs(heat))
         hp = self.damage.pop(p, None)
         self.blocks[p] = v
         self.revision += 1
         try:
-            self.save()
+            if persist:
+                self.save()
+            else:
+                self.dirty = True
         except OSError:
+            if heat:
+                self.air.solids[p] = heat
+                self.air.ledger["out" if heat > 0 else "in"][2] -= abs(heat)
             self.blocks[p] = old
             self.revision -= 1
             if hp is not None:
                 self.damage[p] = hp
             return False
+        self.air.geometry(p, old)
         self.wake_all()
         self.broadcast(dict(type="edit", p=list(p), material=v, revision=self.revision))
         return True

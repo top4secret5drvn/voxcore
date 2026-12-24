@@ -1,3 +1,4 @@
+import { airMessage, setupAir } from "./atmos.js";
 import { sync } from "./matter.js";
 import { setBlock, resetBlocks } from "./chunks.js";
 import { $, peers, state, toast } from "./state.js";
@@ -19,14 +20,17 @@ export function connect() {
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
     sync(m);
+    airMessage(m);
     if (m.type === "snapshot") {
       setMaterials(m.materials);
       state.limits = m.limits;
-      $("mapName").textContent = m.lab
-        ? "Matter Lab"
-        : m.large
-          ? "Квартал"
-          : "Станция «Ноль»";
+      $("mapName").textContent = m.atmos
+        ? "Atmos Lab"
+        : m.lab
+          ? "Matter Lab"
+          : m.large
+            ? "Квартал"
+            : "Станция «Ноль»";
       resetBlocks(m.blocks);
       peers.clear();
       for (const [id, p] of Object.entries(m.peers)) peers.set(id, p);
@@ -65,3 +69,5 @@ export function connect() {
   };
   socket.onerror = () => socket.close();
 }
+
+setupAir(send);

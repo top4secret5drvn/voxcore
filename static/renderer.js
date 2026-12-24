@@ -1,3 +1,4 @@
+import { overlay } from "./atmos.js";
 import { entities, debug, selfBody } from "./matter.js";
 import { $, canvas, blocks, peers, mats, key, state } from "./state.js";
 import { projection, view } from "./camera.js";
@@ -12,7 +13,7 @@ if (!gl) {
   throw Error("WebGL unavailable");
 }
 const vert = `attribute vec2 aUV; varying vec2 uv; attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uProjection,uView;varying vec3 vColor;void main(){uv=aUV;vColor=aColor;gl_Position=uProjection*uView*vec4(aPosition,1.0);}`;
-const frag = `precision mediump float;varying vec3 vColor;uniform sampler2D atlas; varying vec2 uv; void main(){vec4 tile=texture2D(atlas,uv);if(tile.a<0.5)discard;gl_FragColor=vec4(vColor*tile.rgb,1.0);}`;
+const frag = `precision mediump float;varying vec3 vColor;uniform float opacity; uniform sampler2D atlas; varying vec2 uv; void main(){vec4 tile=texture2D(atlas,uv);if(tile.a<0.5)discard;gl_FragColor=vec4(vColor*tile.rgb,opacity);}`;
 function shader(type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
@@ -28,6 +29,8 @@ gl.linkProgram(program);
 if (!gl.getProgramParameter(program, gl.LINK_STATUS))
   throw Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);
+const opacity = gl.getUniformLocation(program, "opacity");
+gl.uniform1f(opacity, 1);
 for (const shader of gl.getAttachedShaders(program)) {
   gl.detachShader(program, shader);
   gl.deleteShader(shader);
@@ -260,6 +263,7 @@ export function render(target) {
   draw(remoteMesh, playerCount);
   gl.disable(gl.CULL_FACE);
   drawBodies(proj, camera);
+  drawAir();
   if (target) outline(target.hit);
 }
 window.addEventListener("pagehide", (e) => {
@@ -330,4 +334,27 @@ function drawBodies(proj, camera) {
     draw(lines, upload(lines, wire), gl.LINES);
     gl.enable(gl.DEPTH_TEST);
   }
+}
+
+function drawAir() {
+  const fill = [],
+    wire = [];
+  overlay(
+    (p, c) => {
+      for (const f of faces) face(fill, ...p.map((x) => x + 0.1), f, c, 0.8);
+    },
+    (a, b) => {
+      for (const p of [a, b]) wire.push(...p, 1, 1, 0.6, 0, 0);
+    },
+  );
+  if (!fill.length) return;
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.uniform1f(opacity, 0.13);
+  draw(bodyBuffer, upload(bodyBuffer, fill));
+  gl.uniform1f(opacity, 1);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  if (wire.length) draw(lines, upload(lines, wire), gl.LINES);
 }
