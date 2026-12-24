@@ -30,6 +30,7 @@ def parse_args():
     ap.add_argument("--hz", type=int, choices=range(5, 121), metavar="TPS")
     ap.add_argument("--network", type=int, choices=range(1, 61), metavar="RATE")
     ap.add_argument("--gravity", nargs=3, type=float)
+    group.add_argument("--open-lab", action="store_true")
     ap.add_argument("--players", action="store_true")
     group.add_argument("--large", action="store_true")
     ap.add_argument(
@@ -39,6 +40,10 @@ def parse_args():
         metavar=("XMIN", "XMAX", "YMIN", "YMAX", "ZMIN", "ZMAX"),
     )
     args = ap.parse_args()
+    if args.open_lab and args.world:
+        ap.error("--open-lab запускает временный мир без --world")
+    if args.open_lab and args.players:
+        ap.error("--open-lab требует разрешения редактора")
     args.demo = (
         ATMOS
         if args.atmos or args.scenario

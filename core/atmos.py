@@ -616,7 +616,20 @@ class Atmos:
             p = tuple(map(floor, position(e)))
             if p not in self.cells and p not in self.flow:
                 continue
-            wind = self.flow.get(p, (0, 0, 0))
+            # Extend entrainment to objects immediately beside an open jet.
+            # Closed faces never transmit this contribution.
+            wind = list(self.flow.get(p, (0, 0, 0)))
+            for direction in DIRS:
+                q = adjacent(p, direction)
+                if q not in self.flow:
+                    continue
+                coupling = (
+                    0.22
+                    * min(self.permeability(p), self.permeability(q))
+                    * self.faces.get(edge(p, q), (1, 1))[0]
+                )
+                for axis, v in enumerate(self.flow[q]):
+                    wind[axis] += coupling * v
             s = size(e)
             impulse = []
             for i in range(3):
@@ -654,6 +667,8 @@ class Atmos:
                 self.add(p, Mixture({d["gas"]: rate}, d.get("temperature", ROOM)))
             elif op == "pump" and self.volume(tuple(d["to"])):
                 self.transfer(p, tuple(d["to"]), rate)
+                if d.get("stopEmpty") and p not in self.cells:
+                    d["on"] = False
             elif op in ("heater", "cooler"):
                 self.heat(p, rate if op == "heater" else -rate)
             elif op in ("pressure", "temperature", "analyzer"):

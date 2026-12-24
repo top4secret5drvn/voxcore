@@ -1,3 +1,4 @@
+import { membrane } from "./workbench.js";
 import { overlay } from "./atmos.js";
 import { entities, debug, selfBody } from "./matter.js";
 import { $, canvas, blocks, peers, mats, key, state } from "./state.js";
@@ -12,7 +13,7 @@ if (!gl) {
   $("status").textContent = "WebGL недоступен";
   throw Error("WebGL unavailable");
 }
-const vert = `attribute vec2 aUV; varying vec2 uv; attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uProjection,uView;varying vec3 vColor;void main(){uv=aUV;vColor=aColor;gl_Position=uProjection*uView*vec4(aPosition,1.0);}`;
+const vert = `attribute vec2 aUV; varying vec2 uv; attribute vec3 aPosition;attribute vec3 aColor;uniform mat4 uProjection,uView;varying vec3 vColor;void main(){gl_PointSize=2.5;uv=aUV;vColor=aColor;gl_Position=uProjection*uView*vec4(aPosition,1.0);}`;
 const frag = `precision mediump float;varying vec3 vColor;uniform float opacity; uniform sampler2D atlas; varying vec2 uv; void main(){vec4 tile=texture2D(atlas,uv);if(tile.a<0.5)discard;gl_FragColor=vec4(vColor*tile.rgb,opacity);}`;
 function shader(type, src) {
   const s = gl.createShader(type);
@@ -122,7 +123,7 @@ function face(out, x, y, z, f, c, size = 1, tile = 0) {
       c[0] * f.s,
       c[1] * f.s,
       c[2] * f.s,
-      (tile * 16 + (i >= 2 ? 15.5 : 0.5)) / 128,
+      (tile * 16 + (i >= 2 ? 15.5 : 0.5)) / 256,
       (i === 1 || i === 2 ? 15.5 : 0.5) / 16,
     );
   }
@@ -145,7 +146,18 @@ function rebuild(id) {
         const f = faces[i];
         const other = blocks.get(key(x + f.d[0], y + f.d[1], z + f.d[2]));
         if (other && (other === m || mats[other].transparency === 0)) continue;
-        face(arr, x, y, z, f, mat.color, 1, mat.faces[sides[i]] ?? mat.texture);
+        if (membrane([x, y, z])) face(arr, x, y, z, f, [1, 1, 1], 1, 14);
+        else
+          face(
+            arr,
+            x,
+            y,
+            z,
+            f,
+            mat.color,
+            1,
+            mat.faces[sides[i]] ?? mat.texture,
+          );
       }
     }
   if (!arr.length) {
@@ -263,6 +275,7 @@ export function render(target) {
   draw(remoteMesh, playerCount);
   gl.disable(gl.CULL_FACE);
   drawBodies(proj, camera);
+  drawEquipment();
   drawAir();
   if (target) outline(target.hit);
 }
@@ -336,8 +349,47 @@ function drawBodies(proj, camera) {
   }
 }
 
+function drawEquipment() {
+  const fixtures = state.instruments?.fixtures;
+  if (!fixtures?.length) return;
+  const arr = [];
+  for (const device of fixtures) {
+    const { kind, center, size, on, index } = device;
+    const p = center.map((v, i) => v - size[i] / 2);
+    const tile =
+      {
+        tank: 9,
+        pump: on ? 8 : 7,
+        pressure: 12,
+        analyzer: 13,
+        temperature: 15,
+        heater: 10,
+        cooler: 11,
+        sink: 7,
+        source: 8,
+      }[kind] ?? 15;
+    const k = state.hover === index ? 1.45 : 1.05;
+    for (const f of faces)
+      face(arr, ...p, f, [k, k, k], size, f.d[1] ? 2 : tile);
+    const light = on ? [0.28, 1, 0.61] : [1, 0.34, 0.09];
+    for (const f of faces)
+      face(
+        arr,
+        p[0] + size[0] * 0.25,
+        p[1] + size[1] * 0.05,
+        p[2] + size[2],
+        f,
+        light,
+        [size[0] * 0.5, 0.05, 0.018],
+      );
+  }
+  const n = upload(bodyBuffer, arr);
+  draw(bodyBuffer, n);
+  stats.triangles += n / 3;
+}
 function drawAir() {
   const fill = [],
+    points = [],
     wire = [];
   overlay(
     (p, c) => {
@@ -346,13 +398,20 @@ function drawAir() {
     (a, b) => {
       for (const p of [a, b]) wire.push(...p, 1, 1, 0.6, 0, 0);
     },
+    (p, c) => points.push(...p, ...c, 0, 0),
   );
-  if (!fill.length) return;
+  if (!fill.length && !points.length) return;
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
-  gl.uniform1f(opacity, 0.13);
-  draw(bodyBuffer, upload(bodyBuffer, fill));
+  if (fill.length) {
+    gl.uniform1f(opacity, 0.12);
+    draw(bodyBuffer, upload(bodyBuffer, fill));
+  }
+  if (points.length) {
+    gl.uniform1f(opacity, 0.72);
+    draw(bodyBuffer, upload(bodyBuffer, points), gl.POINTS);
+  }
   gl.uniform1f(opacity, 1);
   gl.depthMask(true);
   gl.disable(gl.BLEND);

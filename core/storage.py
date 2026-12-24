@@ -12,14 +12,14 @@ def rows(blocks):
 
 
 def load(path, limits=LIMITS, demo=DEMO):
-    if path.resolve() in (
+    if path is not None and path.resolve() in (
         DEMO.resolve(),
         LARGE.resolve(),
         LAB.resolve(),
         ATMOS.resolve(),
     ):
         raise ValueError("Выберите файл сохранения, отличный от демонстрационной карты")
-    source = path if path.exists() else demo
+    source = path if path is not None and path.exists() else demo
     data = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("blocks"), list):
         raise ValueError("Invalid world file")

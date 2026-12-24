@@ -7,7 +7,7 @@ import threading
 import uuid
 from http.server import BaseHTTPRequestHandler
 from queue import Full, Queue
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from .config import QUEUE_SIZE, ROOT
 
@@ -80,9 +80,23 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_GET(self):
-        path = urlsplit(self.path).path
-        if path == "/ws":
-            return self.websocket()
+        url = urlsplit(self.path)
+        path = url.path
+        if (
+            path == "/"
+            and "lab" in parse_qs(url.query, keep_blank_values=True)
+            and not getattr(self.server, "demo", None)
+        ):
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path in ("/ws", "/ws-demo"):
+            room = getattr(self.server, "demo", None) if path == "/ws-demo" else None
+            if path == "/ws-demo" and not room:
+                return self.send_error(403)
+            return self.websocket(room)
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/engine.js": ("engine.js", "text/javascript; charset=utf-8"),
@@ -98,6 +112,7 @@ class Handler(BaseHTTPRequestHandler):
             "atlas",
             "chunks",
             "matter",
+            "workbench",
             "atmos",
         ):
             files[f"/{module}.js"] = (f"{module}.js", "text/javascript; charset=utf-8")
@@ -112,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def websocket(self):
+    def websocket(self, room=None):
         key = self.headers.get("Sec-WebSocket-Key", "")
         try:
             valid_key = len(base64.b64decode(key, validate=True)) == 16
@@ -136,7 +151,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
         self.close_connection = True
         peer = Peer(self.connection)
-        world = self.server.world
+        world = room.enter() if room else self.server.world
+        if world is None:
+            peer.enqueue(None)
+            return
 
         def read(n):
             b = self.rfile.read(n)
@@ -186,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
         finally:
             world.leave(peer)
+            if room:
+                room.leave()
             peer.enqueue(None)
             peer.writer.join(timeout=1)
             if peer.writer.is_alive():

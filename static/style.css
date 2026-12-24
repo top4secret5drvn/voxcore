@@ -18,3 +18,29 @@
 #scale{border-top:4px solid;border-image:linear-gradient(90deg,#1861ef,#24bf9b,#ff6930) 1}
 #devices button{display:block;width:100%;text-align:left;margin:3px 0}
 #debug{max-height:89vh;font-size:11px}
+
+#quickLab,#labBar a{color:#8ef6dd;text-decoration:none}
+#quickLab:not([hidden]){display:block;padding:9px 0 0;font-weight:600}
+#labBar{display:none}
+.lab #labBar{display:block;position:absolute;top:56px;left:16px;background:#081821ed;border:1px solid #36565b;border-top:2px solid #7ee0d4;width:287px;border-radius:5px;padding:13px;font-size:12px}
+.titleLab{letter-spacing:.14em;font-weight:800}.titleLab b,#seal{color:#84f1d5}
+#seal{float:right;font:11px monospace;letter-spacing:.08em}#seal.open{color:#ffb567}
+.gauges{display:flex;gap:17px;font:10px monospace;color:#a0bac2;margin:15px 0 6px}
+.gauges strong{font:700 18px monospace;display:block;color:white;margin-top:3px}
+#deltaP{font-size:14px;color:#ffcc87;line-height:21px}
+#sample{color:#9fbac2;font:12px monospace}#sample:before{content:"Запас  "}
+#lesson{font-size:12px;color:#f2f9fa;border-top:1px solid #36565b;margin-top:10px;padding-top:9px}
+.labButtons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.labButtons button,#mode{padding:5px 9px;font-size:12px}
+.labButtons button:disabled{opacity:.45}
+.lab aside{top:auto;bottom:16px;left:16px;width:auto;padding:7px 11px;border:1px solid #36565b}
+.lab aside :is(h1,p,hr,#stats,#target,.kicker),.lab #hint,.walking #palette,.walking #reset,.walking aside p{display:none}
+.lab #reset{margin:0 5px;font-size:12px;padding:5px 8px}
+.lab footer{bottom:60px}
+#action,#airKey{position:absolute;left:50%;transform:translateX(-50%);padding:7px 14px;color:#e7fffb;background:#07191eee;border:1px solid #68cfc0;border-radius:4px;font:13px system-ui;pointer-events:none}
+#action{bottom:155px}.walking #action{bottom:27px}
+#airKey{top:14px;white-space:nowrap;font:12px monospace}
+#toast{z-index:8}
+@media(max-width:950px){.lab #labBar{transform:scale(.78);transform-origin:top left}#airKey{top:42px}#airPanel{width:270px}}
+body:not(.lab) aside{max-height:calc(100vh - 90px);overflow:auto}
+#devices[inert],#tools:disabled{opacity:.58}

@@ -1,4 +1,5 @@
-import { airMetrics } from "./atmos.js";
+import { updateLab } from "./workbench.js";
+import { airMetrics, followAir } from "./atmos.js";
 import { metrics, selfBody } from "./matter.js";
 import { chunks, chunkOf } from "./chunks.js";
 import { $, blocks, mats, key, state } from "./state.js";
@@ -16,6 +17,7 @@ function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   update(dt);
+  followAir(now);
   if (!selfBody() && now - lastPose > 100) {
     send({ type: "pose", p: pos.map((v) => Math.round(v * 100) / 100) });
     lastPose = now;
@@ -23,6 +25,7 @@ function tick(now) {
   const target = targetBlock();
   render(target);
   if (now - lastHUD > 120) {
+    updateLab();
     document.querySelector(".kicker").textContent =
       (selfBody() ? "ПЕРСОНАЖ" : "ПОЛЁТ") +
       (state.paused

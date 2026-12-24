@@ -1,3 +1,4 @@
+import { demo, sceneMessage } from "./workbench.js";
 import { airMessage, setupAir } from "./atmos.js";
 import { sync } from "./matter.js";
 import { setBlock, resetBlocks } from "./chunks.js";
@@ -15,22 +16,16 @@ export function connect() {
   $("status").textContent = "● Подключение…";
   $("status").classList.add("off");
   socket = new WebSocket(
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/${demo ? "ws-demo" : "ws"}`,
   );
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
     sync(m);
+    sceneMessage(m);
     airMessage(m);
     if (m.type === "snapshot") {
       setMaterials(m.materials);
       state.limits = m.limits;
-      $("mapName").textContent = m.atmos
-        ? "Atmos Lab"
-        : m.lab
-          ? "Matter Lab"
-          : m.large
-            ? "Квартал"
-            : "Станция «Ноль»";
       resetBlocks(m.blocks);
       peers.clear();
       for (const [id, p] of Object.entries(m.peers)) peers.set(id, p);
@@ -41,6 +36,7 @@ export function connect() {
       $("status").textContent = "● Сервер подключён";
       $("status").classList.remove("off");
       send({ type: "pose", p: pos });
+      if (demo) send({ type: "mode" });
     } else if (m.type === "edit") {
       if (m.revision !== state.revision + 1) {
         socket.close();

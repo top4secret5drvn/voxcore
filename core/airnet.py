@@ -6,6 +6,7 @@ from time import monotonic
 from .atmos import DIRS, adjacent, edge
 from .config import valid_cell
 from .gases import GASES, Mixture
+from .lab import instruments
 
 
 def number(n, low, high):
@@ -24,9 +25,6 @@ def request(w, peer, msg):
     p = tuple(p)
     now = monotonic()
     if op == "watch":
-        if now - peer.air_watch < 0.15:
-            return False
-        peer.air_watch = now
         peer.observe = p
         peer.air_cache = {}
         return True
@@ -105,6 +103,12 @@ def request(w, peer, msg):
 
 
 def publish(w, peer, now):
+    if now - peer.instrument_sent >= 0.2:
+        peer.instrument_sent = now
+        view = instruments(w)
+        if view != peer.instrument_state:
+            peer.instrument_state = view
+            peer.enqueue(dict(type="instruments", **view))
     p = peer.observe
     if not p or now - peer.air_send < 0.25:
         return

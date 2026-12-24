@@ -66,9 +66,9 @@ export function projection(aspect) {
   ]);
 }
 export function reset() {
-  pos = [0.5, 5, 8.2];
+  pos = state.lab ? [0.5 + state.slot, 2.56, 10.45] : [0.5, 5, 8.2];
   yaw = 0;
-  pitch = -0.42;
+  pitch = state.lab ? 0.025 : -0.42;
 }
 export function turn(e) {
   yaw += e.movementX * 0.0023;

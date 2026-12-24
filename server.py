@@ -3,6 +3,7 @@
 from http.server import ThreadingHTTPServer
 
 from core.config import parse_args
+from core.lab import DemoRoom
 from core.network import Handler
 from core.world import World
 
@@ -10,7 +11,7 @@ from core.world import World
 def main():
     args = parse_args()
     fresh = not args.world.exists()
-    world = World(args.world, args.limits, args.demo)
+    world = World(None if args.open_lab else args.world, args.limits, args.demo)
     cfg = world.air.config
     if args.air_budget:
         cfg["budget"] = args.air_budget
@@ -42,14 +43,21 @@ def main():
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
     server.world = world
+    server.demo = DemoRoom() if world.editors else None
     world.sim.thread.start()
     print(f"VoxCore 0.0.5 Atmos: http://{args.host}:{server.server_port}", flush=True)
     try:
+        if args.open_lab:
+            import webbrowser
+
+            webbrowser.open(f"http://127.0.0.1:{server.server_port}/?lab")
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+        if server.demo:
+            server.demo.stop()
         world.sim.stop()
 
 

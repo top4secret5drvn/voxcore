@@ -1,3 +1,4 @@
+import { useTarget, trackPointer } from "./workbench.js";
 import { tool, selfBody, updateBodies } from "./matter.js";
 import { $, canvas, state, toast } from "./state.js";
 
@@ -12,6 +13,13 @@ function locked() {
   return document.pointerLockElement === canvas;
 }
 canvas.addEventListener("mousedown", (e) => {
+  if (
+    state.ready &&
+    e.button === 0 &&
+    (locked() || state.lab || selfBody()) &&
+    useTarget(e, send)
+  )
+    return;
   if (!locked()) {
     if (e.button === 0) {
       try {
@@ -32,6 +40,7 @@ document.addEventListener("pointerlockchange", () => {
 });
 document.addEventListener("mousemove", (e) => {
   if (locked()) turn(e);
+  else if (e.target === canvas) trackPointer(e);
 });
 window.addEventListener("keydown", (e) => {
   if (e.target.closest?.("#airPanel")) return;
@@ -58,6 +67,9 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
 $("reset").onclick = reset;
+$("mode").onclick = () => send({ type: "mode" });
+$("capture").onclick = () => canvas.requestPointerLock();
+$("retry").onclick = () => location.reload();
 window.addEventListener("keydown", (e) => {
   if (e.code === "F3") {
     e.preventDefault();

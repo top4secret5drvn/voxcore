@@ -17,17 +17,40 @@
       <div class="kicker">WORLD / 001</div>
       <h1 id="mapName">Станция «Ноль»</h1>
       <div id="stats">Загрузка мира…</div>
+      <a id="quickLab" href="/?lab" hidden>Опыт · Atmos Lab →</a>
       <hr />
       <div class="kicker">РЕДАКТОР МИРА</div>
       <p>
         Клик по сцене — захват мыши<br />WASD — полёт по горизонтали<br />Пробел
         / Shift — вверх / вниз<br />ЛКМ — удалить · ПКМ — поставить<br />1–5 —
         материал · Esc — курсор<br />F3 — диагностика · F4 — тела<br />V — режим
-        · H — команды<br />F6 — панель Atmos Lab
+        · H — команды<br />F6 — панель · F7 — слои газа
       </p>
       <div id="target">Цель: —</div>
-      <button id="reset">Вернуться к старту</button>
+      <button id="mode">Стать персонажем</button
+      ><button id="reset">Вернуться к старту</button>
     </aside>
+    <section id="labBar">
+      <div class="titleLab">ATMOS <b>LAB</b><small id="seal"></small></div>
+      <div class="gauges">
+        <div>КАМЕРА A<strong id="highP"></strong></div>
+        <div>КАМЕРА B<strong id="lowP"></strong></div>
+        <div>ПЕРЕПАД<strong id="deltaP"></strong></div>
+      </div>
+      <div id="sample">
+        <span id="leftTank"></span> / <span id="rightTank"></span> моль
+      </div>
+      <div id="lesson"></div>
+      <div class="labButtons">
+        <button id="capture">Обзор</button
+        ><button id="layerCycle">Слой · F7</button
+        ><button id="showAir">Газы · F6</button>
+        <button id="retry" hidden>Повторить</button
+        ><a id="returnWorld" href="/" hidden>Выйти</a>
+      </div>
+    </section>
+    <div id="action" hidden></div>
+    <div id="airKey" hidden></div>
     <pre id="debug" hidden></pre>
     <pre id="inspect" hidden></pre>
     <div id="labels"></div>
@@ -57,6 +80,10 @@
         ><select id="gas"></select>
       </div>
       <div id="scale"></div>
+      <small id="inspectOnly" hidden
+        >Для правок закройте панель и нажмите V. Приборы доступны в
+        сцене.</small
+      >
       <fieldset id="tools">
         <legend>Изменить ячейку</legend>
         <div class="row">

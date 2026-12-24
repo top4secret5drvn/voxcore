@@ -2,7 +2,7 @@ import { $, blocks, mats, key } from "./state.js";
 import { pos, forward } from "./camera.js";
 let selected = 2;
 // Exact voxel traversal: the previous empty cell is the placement position.
-function raycast(origin, dir, max = 12) {
+export function raycast(origin, dir, max = 12) {
   const p = origin.map(Math.floor),
     step = dir.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0)),
     delta = dir.map((v) => (v ? Math.abs(1 / v) : Infinity)),

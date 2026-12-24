@@ -70,7 +70,7 @@ export function updateBodies(keys, send) {
   }
   return true;
 }
-function distance(center, size, d) {
+export function distance(center, size, d) {
   let lo = 0,
     hi = 12;
   for (let i = 0; i < 3; i++) {

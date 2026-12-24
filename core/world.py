@@ -8,6 +8,8 @@ from .airnet import request
 from .atmos import Atmos
 from .config import ATMOS, DEMO, LAB, LARGE, LIMITS
 from .gases import GASES
+from .interact import use
+from .lab import instruments
 from .materials import palette
 from .physics import wake
 from .simulation import Simulation
@@ -75,6 +77,9 @@ class World:
         )
 
     def save(self):
+        if self.path is None:
+            self.dirty = False
+            return
         storage.save(
             self.path,
             self.blocks,
@@ -91,8 +96,11 @@ class World:
 
     def join(self, peer):
         with self.lock:
+            peer.last_use = 0
+            peer.instrument_state = instruments(self)
+            peer.instrument_sent = 0
             peer.observe = None
-            peer.air_send = peer.air_edit = peer.air_watch = 0
+            peer.air_send = peer.air_edit = 0
             peer.last_info = None
             peer.tokens = 60
             peer.stamp = monotonic()
@@ -107,6 +115,7 @@ class World:
                     "lab": self.lab,
                     "atmos": self.atmos_lab,
                     "gases": GASES,
+                    "instruments": peer.instrument_state,
                     "airBounds": self.air.config["bounds"],
                     "editors": self.editors,
                     "type": "snapshot",
@@ -147,6 +156,15 @@ class World:
                 if peer.tokens < 1:
                     return
                 peer.tokens -= 1
+            if msg.get("type") == "use":
+                if not use(self, peer, msg):
+                    peer.enqueue(
+                        dict(
+                            type="notice",
+                            message="Подойдите ближе или проверьте доступ",
+                        )
+                    )
+                return
             if msg.get("type") == "air":
                 if not request(self, peer, msg):
                     peer.enqueue(
